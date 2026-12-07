@@ -3,14 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>JB Grab Surge Radar & Yield Tracker</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <title>JB Surge Radar</title>
   <style>
     :root {
       --bg: #0f172a;
       --card: #1e293b;
-      --card-border: #334155;
+      --card-active: #162e29;
+      --border: #334155;
       --text: #f8fafc;
       --muted: #94a3b8;
       --green: #10b981;
@@ -19,551 +18,448 @@
       --amber-bg: rgba(245, 158, 11, 0.15);
       --red: #ef4444;
       --red-bg: rgba(239, 68, 68, 0.15);
-      --accent: #38bdf8;
+      --blue: #38bdf8;
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { background: var(--bg); color: var(--text); padding: 12px; padding-bottom: 40px; max-width: 600px; margin: 0 auto; }
-
-    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-    header h1 { font-size: 1.15rem; font-weight: 700; color: var(--accent); }
-    header .sub { font-size: 0.75rem; color: var(--muted); }
-
-    .btn-row { display: flex; gap: 8px; }
-    button {
-      background: var(--card); color: var(--text); border: 1px solid var(--card-border);
-      padding: 8px 12px; border-radius: 8px; font-size: 0.85rem; font-weight: 600; cursor: pointer;
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 14px;
+      max-width: 540px;
+      margin: 0 auto;
     }
-    button:active { transform: scale(0.98); }
-    button.primary { background: var(--green); color: #052e16; border: none; }
-    button.accent { background: var(--accent); color: #082f49; border: none; }
-    button.danger { background: var(--red-bg); color: var(--red); border-color: var(--red); }
 
-    .card {
-      background: var(--card); border: 1px solid var(--card-border);
-      border-radius: 12px; padding: 14px; margin-bottom: 14px;
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
     }
-    .card-title { font-size: 0.9rem; font-weight: 700; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+    header h1 { font-size: 1.15rem; font-weight: 700; letter-spacing: -0.01em; }
+    .gps-pill {
+      font-size: 0.72rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--blue);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+    .dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 6px var(--green);
+    }
+    .dot.warn { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
 
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .panel-title {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
 
-    label { display: block; font-size: 0.75rem; color: var(--muted); margin-bottom: 4px; }
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 110px;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
     select, input {
-      width: 100%; background: #0f172a; color: var(--text); border: 1px solid var(--card-border);
-      border-radius: 8px; padding: 10px; font-size: 0.95rem;
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 0.92rem;
     }
-    input:focus, select:focus { outline: 2px solid var(--accent); border-color: transparent; }
-
-    .preview-box {
-      background: #0f172a; border-radius: 8px; padding: 10px; margin-top: 10px;
-      display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; gap: 6px;
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
     }
-    .stat-val { font-size: 1.05rem; font-weight: 800; }
-    .stat-lbl { font-size: 0.7rem; color: var(--muted); }
-
-    #map { height: 240px; width: 100%; border-radius: 10px; z-index: 1; }
-
-    .zone-item {
-      display: flex; justify-content: space-between; align-items: center;
-      padding: 10px; border-radius: 8px; background: #0f172a; margin-bottom: 8px;
-      border-left: 4px solid var(--card-border);
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 10px;
+      font-weight: 600;
+      font-size: 0.88rem;
+      cursor: pointer;
     }
-    .zone-item.hot { border-left-color: var(--red); }
-    .zone-item.warm { border-left-color: var(--amber); }
-    .zone-item.cool { border-left-color: var(--green); }
+    .btn-primary { background: var(--green); color: #052e16; }
+    .btn-secondary { background: #334155; color: var(--text); }
 
-    .zone-name { font-weight: 700; font-size: 0.92rem; }
-    .zone-meta { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+    .status-banner {
+      margin-top: 10px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+    .status-banner strong { color: var(--text); }
+
+    .leaderboard-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      margin-bottom: 10px;
+    }
+    .leaderboard-header h2 { font-size: 1rem; font-weight: 700; }
+    .leaderboard-header span { font-size: 0.72rem; color: var(--muted); text-align: right; }
+
+    .zone-list { display: flex; flex-direction: column; gap: 9px; }
+    .zone-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    .zone-card.active-target {
+      border-left: 4px solid var(--green);
+      background: var(--card-active);
+    }
+    .zone-info h3 {
+      font-size: 0.95rem;
+      font-weight: 700;
+      margin-bottom: 3px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .go-link {
+      font-size: 0.72rem;
+      color: var(--blue);
+      font-weight: 600;
+    }
+    .zone-meta {
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
     .badge {
-      padding: 4px 8px; border-radius: 6px; font-size: 0.8rem; font-weight: 800; display: inline-block;
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-align: right;
+      white-space: nowrap;
+      background: rgba(148, 163, 184, 0.12);
+      color: var(--muted);
     }
-    .badge.hot { background: var(--red-bg); color: var(--red); }
-    .badge.warm { background: var(--amber-bg); color: var(--amber); }
-    .badge.cool { background: var(--green-bg); color: var(--green); }
+    .badge.normal { background: var(--green-bg); color: var(--green); }
+    .badge.moderate { background: var(--amber-bg); color: var(--amber); }
+    .badge.peak { background: var(--red-bg); color: var(--red); }
 
-    .nav-link { font-size: 0.75rem; color: var(--accent); text-decoration: none; margin-left: 8px; }
-
-    .settings-panel { display: none; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--card-border); }
-    .settings-panel.open { display: block; }
-
-    .log-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
-    .log-table th, .log-table td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--card-border); }
-    .log-table th { color: var(--muted); }
+    .footer-actions {
+      margin-top: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    .link-btn {
+      background: none;
+      color: var(--muted);
+      text-decoration: underline;
+      padding: 4px;
+      font-size: 0.75rem;
+    }
   </style>
 </head>
 <body>
 
   <header>
-    <div>
-      <h1>JB Grab Surge Radar</h1>
-      <div class="sub" id="gpsStatus">GPS: Acquiring location...</div>
-    </div>
-    <div class="btn-row">
-      <button onclick="toggleSettings()">⚙️ Rates</button>
-      <button class="accent" onclick="exportCSV()">📥 CSV</button>
+    <h1>JB Surge Radar</h1>
+    <div class="gps-pill" id="gpsPill" onclick="detectLocationAndProcess(true)">
+      <span class="dot warn" id="gpsDot"></span>
+      <span id="gpsStatusText">Locating GPS...</span>
     </div>
   </header>
 
-  <!-- Config Panel -->
-  <div class="card settings-panel" id="settingsPanel">
-    <div class="card-title">Unit Economics & Commission Benchmarks</div>
-    <div class="grid-3">
-      <div>
-        <label>Cost/km (RM)</label>
-        <input type="number" step="0.01" id="cfgCost" value="0.30" onchange="saveConfig()" />
-      </div>
-      <div>
-        <label>Target Net/km</label>
-        <input type="number" step="0.05" id="cfgTarget" value="0.60" onchange="saveConfig()" />
-      </div>
-      <div>
-        <label>Grab Cut (%)</label>
-        <input type="number" step="1" id="cfgComm" value="20" onchange="saveConfig()" />
-      </div>
+  <!-- Section 1: Auto-Capture & Zone Target -->
+  <div class="panel">
+    <div class="panel-title">
+      <span>1. Active Zone & Fare Input</span>
+      <span id="autoModeBadge" style="color: var(--green);">GPS Auto-Select ON</span>
     </div>
-    <div style="margin-top: 10px; display: flex; justify-content: space-between; align-items: center;">
-      <span style="font-size: 0.75rem; color: var(--muted);">URL Params: <code>?zone=CIQ&fare=18.5</code></span>
-      <button class="danger" onclick="clearAllLogs()">Clear History</button>
+    <div class="controls">
+      <select id="zoneSelect" onchange="manualZoneSelected()"></select>
+      <input type="number" id="fareInput" step="0.01" placeholder="RM 0.00" />
+    </div>
+    <div class="btn-row">
+      <button class="btn-primary" onclick="manualLog()">Log Fare Now</button>
+      <button class="btn-secondary" onclick="reEnableAutoGps()">Snap to Nearest GPS</button>
+    </div>
+    <div class="status-banner" id="statusBanner">
+      Waiting for MacroDroid <code>?fare=</code> or manual entry...
     </div>
   </div>
 
-  <!-- Quick Logger & Calculator -->
-  <div class="card">
-    <div class="card-title">
-      <span>1. Log Passenger App Quote</span>
-      <span id="presetRouteTag" style="font-size: 0.75rem; color: var(--accent);"></span>
-    </div>
-
-    <div class="grid-2" style="margin-bottom: 10px;">
-      <div>
-        <label>JB Hotspot Zone</label>
-        <select id="zoneSelect" onchange="applyZonePreset()"></select>
-      </div>
-      <div>
-        <label>Passenger Fare (RM)</label>
-        <input type="number" step="0.10" id="fareInput" placeholder="e.g. 16.00" oninput="updateLivePreview()" />
-      </div>
-    </div>
-
-    <div class="grid-2">
-      <div>
-        <label>Benchmark Trip Dist (km)</label>
-        <input type="number" step="0.1" id="distInput" oninput="updateLivePreview()" />
-      </div>
-      <div>
-        <label>Est. Duration (mins)</label>
-        <input type="number" step="1" id="durInput" oninput="updateLivePreview()" />
-      </div>
-    </div>
-
-    <div class="preview-box">
-      <div>
-        <div class="stat-val" id="prevSurge">1.00x</div>
-        <div class="stat-lbl">Surge Ratio</div>
-      </div>
-      <div>
-        <div class="stat-val" id="prevNetTotal">RM 0.00</div>
-        <div class="stat-lbl">Est. Net Profit</div>
-      </div>
-      <div>
-        <div class="stat-val" id="prevNetKm">RM 0.00</div>
-        <div class="stat-lbl">Net / km</div>
-      </div>
-    </div>
-
-    <button class="primary" style="width: 100%; margin-top: 12px; padding: 12px;" onclick="logSurgeCheck()">
-      + Record Zone Price Check
-    </button>
+  <!-- Section 2: Live JB Surge Leaderboard -->
+  <div class="leaderboard-header">
+    <h2>2. Live JB Surge Leaderboard</h2>
+    <span>Sorted by Surge &amp;<br>Net RM/km</span>
   </div>
 
-  <!-- Live Surge Leaderboard -->
-  <div class="card">
-    <div class="card-title">
-      <span>2. Live JB Surge Leaderboard</span>
-      <span style="font-size: 0.72rem; color: var(--muted);">Sorted by Surge & Net/km</span>
-    </div>
-    <div id="leaderboardList"></div>
-  </div>
+  <div class="zone-list" id="zoneList"></div>
 
-  <!-- Leaflet Heatmap -->
-  <div class="card">
-    <div class="card-title">
-      <span>3. Johor Bahru Zone Map</span>
-      <button style="padding: 4px 8px; font-size: 0.75rem;" onclick="centerOnUser()">📍 My GPS</button>
-    </div>
-    <div id="map"></div>
-  </div>
-
-  <!-- Recent Logs -->
-  <div class="card">
-    <div class="card-title">
-      <span>4. Recent Checks (<span id="logCount">0</span>)</span>
-    </div>
-    <div style="overflow-x: auto;">
-      <table class="log-table">
-        <thead>
-          <tr>
-            <th>Time</th>
-            <th>Zone</th>
-            <th>Pax RM</th>
-            <th>Surge</th>
-            <th>Net/km</th>
-          </tr>
-        </thead>
-        <tbody id="recentLogsBody"></tbody>
-      </table>
-    </div>
+  <div class="footer-actions">
+    <span>Cost: RM 0.30/km | Target: RM 0.60/km</span>
+    <button class="link-btn" onclick="clearAllData()">Reset Today's Data</button>
   </div>
 
   <script>
-    // Pre-configured Johor Bahru benchmark routes (~5-12 km standard checks)
+    // 10 JB Benchmark Hubs (Coordinates, Benchmark Route, Distance in km, Normal Base Fare in RM)
     const JB_ZONES = [
-      { id: "CIQ", name: "CIQ / JB Sentral", route: "CIQ -> Mid Valley Southkey", dist: 6.2, dur: 12, lat: 1.4628, lng: 103.7654 },
-      { id: "SOUTHKEY", name: "Mid Valley Southkey", route: "Southkey -> Mount Austin", dist: 8.5, dur: 14, lat: 1.5015, lng: 103.7768 },
-      { id: "AUSTIN", name: "Mount Austin", route: "Austin -> IKEA Tebrau", dist: 4.5, dur: 9, lat: 1.5632, lng: 103.7785 },
-      { id: "BUKIT_INDAH", name: "Bukit Indah (AEON)", route: "Bukit Indah -> Sutera Mall", dist: 6.8, dur: 12, lat: 1.4816, lng: 103.6562 },
-      { id: "SUTERA", name: "Sutera Mall / Skudai", route: "Sutera -> Paradigm Mall", dist: 4.2, dur: 8, lat: 1.5152, lng: 103.6685 },
-      { id: "PARADIGM", name: "Paradigm Mall JB", route: "Paradigm -> Larkin Sentral", dist: 7.4, dur: 13, lat: 1.5150, lng: 103.6860 },
-      { id: "LARKIN", name: "Larkin Sentral", route: "Larkin -> KSL City", dist: 4.8, dur: 10, lat: 1.4951, lng: 103.7423 },
-      { id: "KSL", name: "KSL City / Holiday Plaza", route: "KSL -> CIQ JB Sentral", dist: 4.1, dur: 9, lat: 1.4852, lng: 103.7621 },
-      { id: "PUTERI", name: "Puteri Harbour / Medini", route: "Puteri Harbour -> Eco Botanic", dist: 6.5, dur: 11, lat: 1.4168, lng: 103.6565 },
-      { id: "SENAI", name: "Senai Airport", route: "Senai Airport -> Kulai IOI", dist: 8.0, dur: 12, lat: 1.6353, lng: 103.6672 }
+      { id: "ciq", name: "CIQ / JB Sentral", route: "CIQ -> Mid Valley Southkey", km: 7.5, baseFare: 13.00, lat: 1.4628, lng: 103.7647 },
+      { id: "paradigm", name: "Paradigm Mall JB", route: "Paradigm -> Larkin Sentral", km: 7.8, baseFare: 12.00, lat: 1.5150, lng: 103.6860 },
+      { id: "sutera", name: "Sutera Mall / Skudai", route: "Sutera -> Paradigm Mall", km: 5.2, baseFare: 9.00, lat: 1.5158, lng: 103.6695 },
+      { id: "larkin", name: "Larkin Sentral", route: "Larkin -> KSL City", km: 5.5, baseFare: 10.00, lat: 1.4952, lng: 103.7429 },
+      { id: "austin", name: "Mount Austin", route: "Austin -> IKEA Tebrau", km: 4.5, baseFare: 9.00, lat: 1.5546, lng: 103.7766 },
+      { id: "ksl", name: "KSL City / Holiday Plaza", route: "KSL -> CIQ JB Sentral", km: 5.0, baseFare: 10.00, lat: 1.4856, lng: 103.7623 },
+      { id: "southkey", name: "Mid Valley Southkey", route: "Southkey -> Mount Austin", km: 8.5, baseFare: 14.00, lat: 1.5015, lng: 103.7764 },
+      { id: "bukitindah", name: "Bukit Indah (AEON)", route: "Bukit Indah -> Sutera Mall", km: 6.5, baseFare: 11.00, lat: 1.4815, lng: 103.6562 },
+      { id: "senai", name: "Senai Airport", route: "Senai Airport -> Kulai IOI", km: 11.5, baseFare: 18.00, lat: 1.6357, lng: 103.6673 },
+      { id: "puteri", name: "Puteri Harbour / Medini", route: "Puteri Harbour -> Eco Botanic", km: 7.0, baseFare: 12.00, lat: 1.4168, lng: 103.6552 }
     ];
 
-    let config = JSON.parse(localStorage.getItem("jb_surge_cfg")) || { cost: 0.30, target: 0.60, comm: 20 };
-    let logs = JSON.parse(localStorage.getItem("jb_surge_logs")) || [];
-    let userPos = null;
-    let map, userMarker;
-    let zoneMarkers = {};
+    const COST_PER_KM = 0.30;
+    const STORAGE_KEY = "jb_surge_radar_logs_v1";
 
-    // Initialize UI
-    window.onload = () => {
-      document.getElementById("cfgCost").value = config.cost;
-      document.getElementById("cfgTarget").value = config.target;
-      document.getElementById("cfgComm").value = config.comm;
+    let userLat = null;
+    let userLng = null;
+    let autoGpsEnabled = true;
+    let logs = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
 
-      const select = document.getElementById("zoneSelect");
-      JB_ZONES.forEach(z => {
-        const opt = document.createElement("option");
-        opt.value = z.id;
-        opt.textContent = z.name;
-        select.appendChild(opt);
-      });
+    // Read incoming ?fare= from MacroDroid
+    const params = new URLSearchParams(window.location.search);
+    const incomingFareRaw = params.get("fare");
+    const incomingFare = incomingFareRaw ? parseFloat(incomingFareRaw) : null;
 
-      initMap();
-      applyZonePreset();
-      handleUrlParams();
-      startGPS();
-      renderAll();
-    };
-
-    function toggleSettings() {
-      document.getElementById("settingsPanel").classList.toggle("open");
-    }
-
-    function saveConfig() {
-      config.cost = parseFloat(document.getElementById("cfgCost").value) || 0.30;
-      config.target = parseFloat(document.getElementById("cfgTarget").value) || 0.60;
-      config.comm = parseFloat(document.getElementById("cfgComm").value) || 20;
-      localStorage.setItem("jb_surge_cfg", JSON.stringify(config));
-      updateLivePreview();
-      renderAll();
-    }
-
-    function applyZonePreset() {
-      const zId = document.getElementById("zoneSelect").value;
-      const zone = JB_ZONES.find(z => z.id === zId);
-      if (zone) {
-        document.getElementById("distInput").value = zone.dist;
-        document.getElementById("durInput").value = zone.dur;
-        document.getElementById("presetRouteTag").textContent = zone.route;
-        updateLivePreview();
-      }
-    }
-
-    // Supports MacroDroid deep linking: index.html?zone=CIQ&fare=18.50
-    function handleUrlParams() {
-      const params = new URLSearchParams(window.location.search);
-      const zParam = params.get("zone");
-      const fParam = params.get("fare");
-      if (zParam) {
-        const matched = JB_ZONES.find(z => z.id.toLowerCase() === zParam.toLowerCase());
-        if (matched) {
-          document.getElementById("zoneSelect").value = matched.id;
-          applyZonePreset();
-        }
-      }
-      if (fParam) {
-        const cleanFare = parseFloat(fParam.replace(/[^0-9.]/g, ""));
-        if (!isNaN(cleanFare)) {
-          document.getElementById("fareInput").value = cleanFare.toFixed(2);
-          updateLivePreview();
-        }
-      }
-    }
-
-    function calcMetrics(fare, dist, dur) {
-      // Baseline JB non-surge passenger fare estimate
-      const normalFare = 5.00 + (dist * 0.85) + (dur * 0.25);
-      const surgeRatio = fare > 0 ? (fare / normalFare) : 0;
-      const driverGross = fare * (1 - config.comm / 100);
-      const tripCost = dist * config.cost;
-      const netProfit = driverGross - tripCost;
-      const netPerKm = dist > 0 ? (netProfit / dist) : 0;
-      return { normalFare, surgeRatio, driverGross, netProfit, netPerKm };
-    }
-
-    function updateLivePreview() {
-      const fare = parseFloat(document.getElementById("fareInput").value) || 0;
-      const dist = parseFloat(document.getElementById("distInput").value) || 0;
-      const dur = parseFloat(document.getElementById("durInput").value) || 0;
-
-      const m = calcMetrics(fare, dist, dur);
-      const surgeEl = document.getElementById("prevSurge");
-      const netEl = document.getElementById("prevNetTotal");
-      const kmEl = document.getElementById("prevNetKm");
-
-      surgeEl.textContent = m.surgeRatio.toFixed(2) + "x";
-      netEl.textContent = "RM " + m.netProfit.toFixed(2);
-      kmEl.textContent = "RM " + m.netPerKm.toFixed(2);
-
-      kmEl.style.color = m.netPerKm >= config.target ? "var(--green)" : (m.netPerKm > 0 ? "var(--amber)" : "var(--red)");
-      surgeEl.style.color = m.surgeRatio >= 1.5 ? "var(--red)" : (m.surgeRatio >= 1.2 ? "var(--amber)" : "var(--text)");
-    }
-
-    function logSurgeCheck() {
-      const zId = document.getElementById("zoneSelect").value;
-      const zone = JB_ZONES.find(z => z.id === zId);
-      const fare = parseFloat(document.getElementById("fareInput").value);
-      const dist = parseFloat(document.getElementById("distInput").value);
-      const dur = parseFloat(document.getElementById("durInput").value);
-
-      if (!fare || fare <= 0 || !dist || dist <= 0) {
-        alert("Enter a valid Passenger Fare (RM) and Distance (km).");
-        return;
-      }
-
-      const m = calcMetrics(fare, dist, dur);
-      const now = new Date();
-      const entry = {
-        id: Date.now(),
-        timestamp: now.toISOString(),
-        dayOfWeek: now.toLocaleDateString("en-MY", { weekday: "short" }),
-        hour: now.getHours(),
-        zoneId: zone.id,
-        zoneName: zone.name,
-        route: zone.route,
-        dist: dist,
-        dur: dur,
-        paxFare: fare,
-        surgeRatio: Number(m.surgeRatio.toFixed(2)),
-        netProfit: Number(m.netProfit.toFixed(2)),
-        netPerKm: Number(m.netPerKm.toFixed(2)),
-        driverLat: userPos ? userPos.lat : null,
-        driverLng: userPos ? userPos.lng : null
-      };
-
-      logs.unshift(entry);
-      localStorage.setItem("jb_surge_logs", JSON.stringify(logs));
-      document.getElementById("fareInput").value = "";
-      updateLivePreview();
-      renderAll();
-    }
-
-    function getDistanceKm(lat1, lon1, lat2, lon2) {
+    function haversineKm(lat1, lon1, lat2, lon2) {
       const R = 6371;
       const dLat = (lat2 - lat1) * Math.PI / 180;
       const dLon = (lon2 - lon1) * Math.PI / 180;
-      const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+      const a = Math.sin(dLat / 2) ** 2 +
                 Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-                Math.sin(dLon/2) * Math.sin(dLon/2);
+                Math.sin(dLon / 2) ** 2;
       return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     }
 
-    function renderAll() {
-      renderLeaderboard();
-      renderMapMarkers();
-      renderRecentLogs();
+    function populateDropdown() {
+      const sel = document.getElementById("zoneSelect");
+      sel.innerHTML = JB_ZONES.map(z => `<option value="${z.id}">${z.name}</option>`).join("");
     }
 
-    function renderLeaderboard() {
-      const container = document.getElementById("leaderboardList");
-      container.innerHTML = "";
-      const now = Date.now();
-
-      // Get latest reading per zone
-      const ranked = JB_ZONES.map(z => {
-        const latest = logs.find(l => l.zoneId === z.id);
-        let minsAgo = null;
-        let isStale = true;
-        if (latest) {
-          minsAgo = Math.round((now - new Date(latest.timestamp).getTime()) / 60000);
-          isStale = minsAgo > 30;
-        }
-        const distFromDriver = userPos ? getDistanceKm(userPos.lat, userPos.lng, z.lat, z.lng) : null;
-        return { zone: z, latest, minsAgo, isStale, distFromDriver };
-      });
-
-      // Sort: Fresh active surges highest first, then unchecked zones by proximity
-      ranked.sort((a, b) => {
-        const scoreA = (a.latest && !a.isStale) ? a.latest.surgeRatio : -1;
-        const scoreB = (b.latest && !b.isStale) ? b.latest.surgeRatio : -1;
-        if (scoreB !== scoreA) return scoreB - scoreA;
-        if (a.distFromDriver !== null && b.distFromDriver !== null) return a.distFromDriver - b.distFromDriver;
-        return 0;
-      });
-
-      ranked.forEach(item => {
-        const { zone, latest, minsAgo, isStale, distFromDriver } = item;
-        let tier = "cool";
-        let badgeText = "No Data";
-        let detailText = zone.route;
-
-        if (latest) {
-          const s = latest.surgeRatio;
-          tier = s >= 1.5 ? "hot" : (s >= 1.2 ? "warm" : "cool");
-          badgeText = `${s.toFixed(2)}x | RM ${latest.netPerKm.toFixed(2)}/km`;
-          detailText = `RM ${latest.paxFare.toFixed(2)} (${minsAgo}m ago${isStale ? " - stale" : ""})`;
-        }
-
-        const awayStr = distFromDriver !== null ? ` • ${distFromDriver.toFixed(1)} km away` : "";
-        const navUrl = `https://www.google.com/maps/dir/?api=1&destination=${zone.lat},${zone.lng}`;
-
-        const div = document.createElement("div");
-        div.className = `zone-item ${latest && !isStale ? tier : ""}`;
-        div.innerHTML = `
-          <div>
-            <div class="zone-name">${zone.name} <a class="nav-link" href="${navUrl}" target="_blank">Go ↗</a></div>
-            <div class="zone-meta">${detailText}${awayStr}</div>
-          </div>
-          <div>
-            <span class="badge ${latest ? tier : ""}">${badgeText}</span>
-          </div>
-        `;
-        container.appendChild(div);
-      });
-    }
-
-    function initMap() {
-      map = L.map("map").setView([1.4927, 103.7414], 11);
-      L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
-        attribution: "&copy; OpenStreetMap &copy; CARTO",
-        maxZoom: 18
-      }).addTo(map);
-    }
-
-    function renderMapMarkers() {
-      if (!map) return;
-      Object.values(zoneMarkers).forEach(m => map.removeLayer(m));
-      zoneMarkers = {};
-      const now = Date.now();
-
+    function findNearestZone(lat, lng) {
+      let nearest = JB_ZONES[0];
+      let minDist = Infinity;
       JB_ZONES.forEach(z => {
-        const latest = logs.find(l => l.zoneId === z.id);
-        let color = "#64748b";
-        let label = `${z.name}: Unchecked`;
-
-        if (latest) {
-          const minsAgo = Math.round((now - new Date(latest.timestamp).getTime()) / 60000);
-          if (minsAgo <= 30) {
-            color = latest.surgeRatio >= 1.5 ? "#ef4444" : (latest.surgeRatio >= 1.2 ? "#f59e0b" : "#10b981");
-          }
-          label = `<b>${z.name}</b><br>Fare: RM ${latest.paxFare.toFixed(2)} (${latest.surgeRatio}x)<br>Est. Net: RM ${latest.netPerKm.toFixed(2)}/km<br>${minsAgo} mins ago`;
+        const d = haversineKm(lat, lng, z.lat, z.lng);
+        if (d < minDist) {
+          minDist = d;
+          nearest = z;
         }
-
-        const circle = L.circleMarker([z.lat, z.lng], {
-          radius: 10,
-          fillColor: color,
-          color: "#ffffff",
-          weight: 2,
-          opacity: 1,
-          fillOpacity: 0.85
-        }).addTo(map).bindPopup(label);
-
-        zoneMarkers[z.id] = circle;
       });
+      return { zone: nearest, distKm: minDist };
     }
 
-    function startGPS() {
+    function saveFareForZone(zoneId, fareVal, sourceLabel) {
+      if (!fareVal || isNaN(fareVal) || fareVal <= 0) return;
+      const zone = JB_ZONES.find(z => z.id === zoneId) || JB_ZONES[0];
+      const multiplier = fareVal / zone.baseFare;
+      const netTotal = fareVal - (zone.km * COST_PER_KM);
+      const netPerKm = netTotal / zone.km;
+
+      logs[zone.id] = {
+        fare: fareVal,
+        multiplier: multiplier,
+        netPerKm: netPerKm,
+        timestamp: Date.now()
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(logs));
+
+      document.getElementById("zoneSelect").value = zone.id;
+      document.getElementById("fareInput").value = fareVal.toFixed(2);
+      document.getElementById("statusBanner").innerHTML =
+        `Updated <strong>${zone.name}</strong> (${sourceLabel}): <strong>RM ${fareVal.toFixed(2)}</strong> &rarr; <strong>${multiplier.toFixed(2)}x</strong> (Net RM ${netPerKm.toFixed(2)}/km)`;
+
+      renderLeaderboard();
+    }
+
+    function detectLocationAndProcess(forceSnap = false) {
+      const gpsText = document.getElementById("gpsStatusText");
+      const gpsDot = document.getElementById("gpsDot");
+
       if (!navigator.geolocation) {
-        document.getElementById("gpsStatus").textContent = "GPS: Not supported";
+        gpsText.textContent = "GPS Unavailable";
+        if (incomingFare) saveFareForZone(document.getElementById("zoneSelect").value, incomingFare, "MacroDroid");
         return;
       }
-      navigator.geolocation.watchPosition(
-        pos => {
-          userPos = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-          document.getElementById("gpsStatus").textContent = `GPS Active (${userPos.lat.toFixed(4)}, ${userPos.lng.toFixed(4)})`;
-          if (!userMarker && map) {
-            userMarker = L.circleMarker([userPos.lat, userPos.lng], {
-              radius: 7, fillColor: "#38bdf8", color: "#fff", weight: 2, fillOpacity: 1
-            }).addTo(map).bindPopup("Your Location");
-          } else if (userMarker) {
-            userMarker.setLatLng([userPos.lat, userPos.lng]);
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          userLat = pos.coords.latitude;
+          userLng = pos.coords.longitude;
+          const { zone, distKm } = findNearestZone(userLat, userLng);
+
+          gpsDot.classList.remove("warn");
+          gpsText.textContent = `${zone.name} (${distKm.toFixed(1)} km)`;
+
+          if (autoGpsEnabled || forceSnap) {
+            document.getElementById("zoneSelect").value = zone.id;
           }
-          renderLeaderboard();
+
+          if (incomingFare && !window._fareProcessed) {
+            window._fareProcessed = true;
+            saveFareForZone(zone.id, incomingFare, `GPS Auto-Match • ${distKm.toFixed(1)} km`);
+            // Clean URL so refreshing page doesn't re-log stale fare
+            window.history.replaceState({}, document.title, window.location.pathname);
+          } else {
+            renderLeaderboard();
+          }
         },
-        err => {
-          document.getElementById("gpsStatus").textContent = "GPS: Permission denied or unavailable";
+        (err) => {
+          gpsDot.classList.add("warn");
+          gpsText.textContent = "GPS Blocked / Off";
+          if (incomingFare && !window._fareProcessed) {
+            window._fareProcessed = true;
+            saveFareForZone(document.getElementById("zoneSelect").value, incomingFare, "Fallback Selected Zone");
+            window.history.replaceState({}, document.title, window.location.pathname);
+          }
         },
-        { enableHighAccuracy: true, maximumAge: 15000 }
+        { enableHighAccuracy: true, timeout: 6000, maximumAge: 15000 }
       );
     }
 
-    function centerOnUser() {
-      if (userPos && map) {
-        map.setView([userPos.lat, userPos.lng], 13);
-      } else {
-        alert("Waiting for GPS signal...");
-      }
+    function manualZoneSelected() {
+      autoGpsEnabled = false;
+      const badge = document.getElementById("autoModeBadge");
+      badge.textContent = "Manual Zone Lock";
+      badge.style.color = "var(--amber)";
+      renderLeaderboard();
     }
 
-    function renderRecentLogs() {
-      document.getElementById("logCount").textContent = logs.length;
-      const tbody = document.getElementById("recentLogsBody");
-      tbody.innerHTML = "";
-      logs.slice(0, 15).forEach(l => {
-        const t = new Date(l.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-        const tr = document.createElement("tr");
-        tr.innerHTML = `
-          <td>${t}</td>
-          <td>${l.zoneId}</td>
-          <td>${l.paxFare.toFixed(2)}</td>
-          <td style="font-weight:700; color:${l.surgeRatio >= 1.5 ? 'var(--red)' : (l.surgeRatio >= 1.2 ? 'var(--amber)' : 'var(--text)')}">${l.surgeRatio}x</td>
-          <td style="font-weight:700; color:${l.netPerKm >= config.target ? 'var(--green)' : 'var(--muted)'}">${l.netPerKm.toFixed(2)}</td>
-        `;
-        tbody.appendChild(tr);
-      });
+    function reEnableAutoGps() {
+      autoGpsEnabled = true;
+      const badge = document.getElementById("autoModeBadge");
+      badge.textContent = "GPS Auto-Select ON";
+      badge.style.color = "var(--green)";
+      detectLocationAndProcess(true);
     }
 
-    function exportCSV() {
-      if (logs.length === 0) {
-        alert("No price checks logged yet.");
+    function manualLog() {
+      const zoneId = document.getElementById("zoneSelect").value;
+      const val = parseFloat(document.getElementById("fareInput").value);
+      if (!val || val <= 0) {
+        alert("Enter a valid RM fare first.");
         return;
       }
-      const headers = ["Timestamp", "Day", "Hour", "Zone_ID", "Zone_Name", "Benchmark_Route", "Dist_KM", "Dur_Min", "Pax_Fare_RM", "Surge_Ratio", "Est_Net_Profit_RM", "Est_Net_RM_Per_KM", "Driver_Lat", "Driver_Lng"];
-      const rows = logs.map(l => [
-        l.timestamp, l.dayOfWeek, l.hour, l.zoneId, `"${l.zoneName}"`, `"${l.route}"`,
-        l.dist, l.dur, l.paxFare, l.surgeRatio, l.netProfit, l.netPerKm,
-        l.driverLat || "", l.driverLng || ""
-      ]);
-      const csvContent = [headers.join(","), ...rows.map(r => r.join(","))].join("\n");
-      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `JB_Grab_Surge_Logs_${new Date().toISOString().slice(0, 10)}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
+      saveFareForZone(zoneId, val, "Manual Input");
     }
 
-    function clearAllLogs() {
-      if (confirm("Delete all saved surge logs from this browser?")) {
-        logs = [];
-        localStorage.removeItem("jb_surge_logs");
-        renderAll();
+    function selectCardZone(zoneId) {
+      document.getElementById("zoneSelect").value = zoneId;
+      manualZoneSelected();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function timeAgo(ts) {
+      const mins = Math.floor((Date.now() - ts) / 60000);
+      if (mins < 1) return "just now";
+      if (mins < 60) return `${mins}m ago`;
+      const hrs = Math.floor(mins / 60);
+      return `${hrs}h ago`;
+    }
+
+    function renderLeaderboard() {
+      const container = document.getElementById("zoneList");
+      const activeId = document.getElementById("zoneSelect").value;
+
+      // Sort: Zones with data first (by Surge Multiplier desc, then Net RM/km desc), then No Data zones by proximity
+      const sorted = [...JB_ZONES].sort((a, b) => {
+        const logA = logs[a.id];
+        const logB = logs[b.id];
+        if (logA && !logB) return -1;
+        if (!logA && logB) return 1;
+        if (logA && logB) {
+          if (Math.abs(logB.multiplier - logA.multiplier) > 0.02) {
+            return logB.multiplier - logA.multiplier;
+          }
+          return logB.netPerKm - logA.netPerKm;
+        }
+        if (userLat !== null) {
+          return haversineKm(userLat, userLng, a.lat, a.lng) - haversineKm(userLat, userLng, b.lat, b.lng);
+        }
+        return 0;
+      });
+
+      container.innerHTML = sorted.map(z => {
+        const entry = logs[z.id];
+        const distText = userLat !== null
+          ? `${haversineKm(userLat, userLng, z.lat, z.lng).toFixed(1)} km away`
+          : `Base RM ${z.baseFare.toFixed(2)} (${z.km} km)`;
+
+        let badgeHtml = `<div class="badge">No Data</div>`;
+        let subLine = `${z.route} &bull; ${distText}`;
+
+        if (entry) {
+          let tier = "normal";
+          if (entry.multiplier >= 1.5) tier = "peak";
+          else if (entry.multiplier >= 1.2) tier = "moderate";
+
+          badgeHtml = `<div class="badge ${tier}">${entry.multiplier.toFixed(2)}x | RM ${entry.netPerKm.toFixed(2)}/km</div>`;
+          subLine = `RM ${entry.fare.toFixed(2)} (${timeAgo(entry.timestamp)}) &bull; ${distText}`;
+        }
+
+        const isSelected = z.id === activeId ? "active-target" : "";
+
+        return `
+          <div class="zone-card ${isSelected}" onclick="selectCardZone('${z.id}')">
+            <div class="zone-info">
+              <h3>${z.name} <span class="go-link">Go &#8599;</span></h3>
+              <div class="zone-meta">${subLine}</div>
+            </div>
+            ${badgeHtml}
+          </div>
+        `;
+      }).join("");
+    }
+
+    function clearAllData() {
+      if (confirm("Clear all logged surge readings?")) {
+        logs = {};
+        localStorage.removeItem(STORAGE_KEY);
+        renderLeaderboard();
       }
     }
+
+    // Boot
+    populateDropdown();
+    renderLeaderboard();
+    detectLocationAndProcess(false);
   </script>
 </body>
 </html>
